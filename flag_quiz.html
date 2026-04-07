@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🌍 World Flag Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#0a0e1a; --bg2:#0f1526; --panel:#131b30; --border:#1e2d50;
+  --neon-cyan:#00f5ff; --neon-green:#39ff14; --neon-red:#ff3131;
+  --neon-gold:#ffd700; --neon-purple:#bf5fff;
+  --text:#cdd6f4; --text-dim:#6c7a9c;
+  --font-hd:'Orbitron',monospace; --font-bd:'Exo 2',sans-serif;
+  --radius:10px;
+  --shadow-cyan:0 0 20px rgba(0,245,255,.35);
+  --shadow-green:0 0 18px rgba(57,255,20,.4);
+  --shadow-red:0 0 18px rgba(255,49,49,.4);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font-bd);background:var(--bg);color:var(--text);
+  min-height:100svh;overflow-x:hidden;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% -10%,rgba(0,245,255,.08) 0%,transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M0 30h60M30 0v60' stroke='%231a2540' stroke-width='.5'/%3E%3C/svg%3E");
+}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100svh}
+.screen.active{display:flex}
+#game-screen.active{flex-direction:column;height:100svh;min-height:unset;overflow:hidden}
+
+/* ── SETUP ── */
+#setup-screen{flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem;gap:2rem}
+.logo{text-align:center;animation:fadeDown .8s ease both}
+.logo h1{font-family:var(--font-hd);font-size:clamp(1.8rem,5vw,3.2rem);font-weight:900;letter-spacing:.1em;color:var(--neon-cyan);text-shadow:var(--shadow-cyan),0 0 60px rgba(0,245,255,.2)}
+.logo p{font-size:.9rem;color:var(--text-dim);margin-top:.4rem;letter-spacing:.15em;text-transform:uppercase}
+.setup-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:2.2rem 2.5rem;width:min(480px,95vw);box-shadow:0 0 40px rgba(0,245,255,.07);animation:fadeUp .8s .2s ease both;display:flex;flex-direction:column;gap:1.6rem}
+.setup-group label{display:block;font-family:var(--font-hd);font-size:.7rem;letter-spacing:.2em;color:var(--neon-cyan);text-transform:uppercase;margin-bottom:.7rem}
+.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.mode-btn{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-dim);font-family:var(--font-bd);font-size:.95rem;padding:.75rem 1rem;cursor:pointer;transition:all .25s;text-align:center}
+.mode-btn.active{background:rgba(0,245,255,.1);border-color:var(--neon-cyan);color:var(--neon-cyan);box-shadow:var(--shadow-cyan)}
+.mode-btn:hover:not(.active){border-color:#2a3a60;color:var(--text)}
+.count-row{display:flex;align-items:center;gap:1rem}
+.count-row input[type=range]{flex:1;-webkit-appearance:none;height:4px;background:linear-gradient(90deg,var(--neon-cyan) var(--pct,50%),#1e2d50 0);border-radius:4px;outline:none}
+.count-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--neon-cyan);box-shadow:0 0 10px var(--neon-cyan);cursor:pointer}
+.count-val{font-family:var(--font-hd);font-size:1.2rem;color:var(--neon-cyan);min-width:2.5rem;text-align:right}
+.start-btn{background:linear-gradient(135deg,#006b7a,#003d44);border:1px solid var(--neon-cyan);border-radius:var(--radius);color:var(--neon-cyan);font-family:var(--font-hd);font-size:1rem;letter-spacing:.15em;padding:1rem;cursor:pointer;box-shadow:var(--shadow-cyan);transition:all .25s;text-transform:uppercase}
+.start-btn:hover{background:linear-gradient(135deg,#009aad,#005c68);box-shadow:0 0 30px rgba(0,245,255,.6);transform:translateY(-2px)}
+
+/* ── TOP BAR ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;gap:.5rem}
+.topbar-title{font-family:var(--font-hd);font-size:.75rem;color:var(--neon-cyan);letter-spacing:.2em}
+.music-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);font-size:.9rem;padding:.3rem .6rem;cursor:pointer;transition:all .2s}
+.music-btn:hover{border-color:var(--neon-cyan);color:var(--neon-cyan)}
+
+/* ── ARENA ──
+   Default (1P or landscape 2P): row
+   Portrait 2P: column via @media orientation:portrait
+*/
+.arena{flex:1;display:flex;flex-direction:row;overflow:hidden;min-height:0}
+
+/* 1P: hide p2 panel and divider */
+#panel-p2{display:none}
+#divider{display:none}
+
+/* 2P landscape: show both side by side */
+#arena.two-player #panel-p2{display:flex}
+#arena.two-player #divider{
+  display:block;width:2px;flex-shrink:0;
+  background:linear-gradient(180deg,transparent,var(--neon-cyan),transparent)
+}
+
+/* 2P portrait: stack top/bottom */
+@media (orientation:portrait){
+  #arena.two-player{flex-direction:column}
+  #arena.two-player #divider{
+    width:100%;height:2px;
+    background:linear-gradient(90deg,transparent,var(--neon-cyan),transparent)
+  }
+  #arena.two-player .player-panel.p1{border-right:none;border-bottom:1px solid var(--border)}
+}
+
+/* ── PLAYER PANEL ── */
+.player-panel{
+  flex:1;min-width:0;min-height:0;
+  display:flex;flex-direction:column;align-items:center;
+  padding:.7rem .8rem;gap:.45rem;
+  overflow-y:auto;position:relative;
+}
+.player-panel.p1{border-right:1px solid var(--border)}
+
+.player-header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-shrink:0}
+.player-name{font-family:var(--font-hd);font-size:.72rem;letter-spacing:.15em;color:var(--neon-purple);text-transform:uppercase}
+.p2 .player-name{color:var(--neon-gold)}
+.player-stats{display:flex;gap:.8rem;align-items:center;font-size:.78rem;color:var(--text-dim)}
+.stat-val{font-family:var(--font-hd);font-size:.85rem;color:var(--text)}
+.combo-badge{background:rgba(255,215,0,.12);border:1px solid var(--neon-gold);border-radius:20px;padding:.15rem .6rem;font-family:var(--font-hd);font-size:.7rem;color:var(--neon-gold);display:none}
+.combo-badge.visible{display:inline-block;animation:pop .2s ease}
+
+.progress-wrap{width:100%;height:4px;background:var(--border);border-radius:4px;overflow:hidden;flex-shrink:0}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--neon-purple),var(--neon-cyan));border-radius:4px;transition:width .4s ease;width:0%}
+.p2 .progress-bar{background:linear-gradient(90deg,var(--neon-gold),#ff8c00)}
+
+.timer-row{display:flex;gap:1rem;align-items:center;flex-shrink:0}
+.timer-display{font-family:var(--font-hd);font-size:.85rem;color:var(--neon-cyan);letter-spacing:.1em}
+.p2 .timer-display{color:var(--neon-gold)}
+.q-counter{font-size:.75rem;color:var(--text-dim);letter-spacing:.1em}
+
+/* ── LIFELINES — small, above the flag ── */
+.lifelines{display:flex;gap:.4rem;width:100%;max-width:360px;flex-shrink:0}
+.lifeline-btn{
+  flex:1;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.45);
+  border-radius:6px;color:var(--neon-gold);font-family:var(--font-hd);
+  font-size:.55rem;letter-spacing:.05em;padding:.3rem .25rem;
+  cursor:pointer;transition:all .2s;text-align:center;
+  -webkit-tap-highlight-color:transparent;outline:none;white-space:nowrap
+}
+.lifeline-btn:hover:not(:disabled){background:rgba(255,215,0,.18);box-shadow:0 0 10px rgba(255,215,0,.35)}
+.lifeline-btn:disabled,.lifeline-btn.used{opacity:.3;cursor:not-allowed;border-color:var(--border);color:var(--text-dim);background:transparent}
+
+/* ── FLAG ── */
+.flag-container{
+  width:min(280px,88%);aspect-ratio:4/3;
+  border-radius:var(--radius);overflow:hidden;
+  border:2px solid var(--border);box-shadow:0 4px 30px rgba(0,0,0,.5);
+  position:relative;background:var(--bg2);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0
+}
+.flag-loader{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;color:var(--text-dim);background:var(--bg2);z-index:2;transition:opacity .15s
+}
+.flag-loader.hidden{opacity:0;pointer-events:none;z-index:-1}
+.flag-emoji{
+  font-size:clamp(5rem,46vw,10rem);line-height:1;display:none;
+  user-select:none;position:relative;z-index:1;letter-spacing:0
+}
+.flag-img-el{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:1}
+@keyframes flagPop{from{transform:scale(.75);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* ── CHOICES ── */
+.choices{
+  display:grid;grid-template-columns:1fr 1fr;gap:.5rem;
+  width:100%;max-width:400px;flex-shrink:0
+}
+.choice-btn{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text);font-family:var(--font-bd);
+  font-size:clamp(1rem,4.5vw,1.15rem);font-weight:600;
+  padding:.8rem .5rem;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s,opacity .15s;
+  text-align:center;line-height:1.25;min-height:60px;
+  -webkit-tap-highlight-color:transparent;outline:none;
+  -webkit-appearance:none;appearance:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.18rem
+}
+.choice-btn:hover:not(:disabled){border-color:var(--neon-cyan);background:rgba(0,245,255,.07)}
+.choice-btn:disabled{cursor:default}
+.choice-btn.correct{background:rgba(57,255,20,.15)!important;border-color:var(--neon-green)!important;color:var(--neon-green)!important;box-shadow:var(--shadow-green)}
+.choice-btn.wrong{background:rgba(255,49,49,.15)!important;border-color:var(--neon-red)!important;color:var(--neon-red)!important;box-shadow:var(--shadow-red)}
+.choice-btn.greyed{opacity:.3}
+
+/* Granny % shown inside button */
+.granny-pct{font-family:var(--font-hd);font-size:.68rem;color:var(--neon-cyan);letter-spacing:.04em;display:block}
+
+/* ── FINISHED OVERLAY (2P only) ── */
+.finished-overlay{
+  display:none; /* JS sets to flex only in 2P */
+  position:absolute;inset:0;
+  background:rgba(10,14,26,.88);
+  align-items:center;justify-content:center;flex-direction:column;gap:1rem;
+  backdrop-filter:blur(4px);z-index:10
+}
+.finished-overlay h3{font-family:var(--font-hd);font-size:1.1rem;color:var(--neon-cyan);text-shadow:var(--shadow-cyan)}
+.finished-overlay p{color:var(--text-dim);font-size:.85rem}
+
+/* ── RESULTS ── */
+#results-screen{flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem;gap:1.8rem}
+.results-title{font-family:var(--font-hd);font-size:clamp(1.6rem,4vw,2.8rem);font-weight:900;color:var(--neon-gold);text-shadow:0 0 30px rgba(255,215,0,.5);text-align:center;animation:pulse 1.5s ease infinite alternate}
+.results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.2rem;width:min(720px,95vw)}
+.result-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1.8rem 1.5rem;text-align:center;animation:fadeUp .6s ease both}
+.result-card.p1-card{border-color:var(--neon-purple);box-shadow:0 0 25px rgba(191,95,255,.2)}
+.result-card.p2-card{border-color:var(--neon-gold);box-shadow:0 0 25px rgba(255,215,0,.2)}
+.result-card.winner{transform:scale(1.04)}
+.result-player{font-family:var(--font-hd);font-size:.7rem;letter-spacing:.2em;margin-bottom:.6rem}
+.p1-card .result-player{color:var(--neon-purple)}
+.p2-card .result-player{color:var(--neon-gold)}
+.result-score{font-family:var(--font-hd);font-size:2.5rem;font-weight:900;color:var(--text);margin-bottom:.3rem}
+.result-score span{font-size:1rem;color:var(--text-dim)}
+.result-pct{font-size:.85rem;color:var(--text-dim);margin-bottom:.8rem}
+.result-time{font-family:var(--font-hd);font-size:.75rem;color:var(--neon-cyan)}
+.winner-badge{display:inline-block;margin-top:.6rem;background:rgba(255,215,0,.1);border:1px solid var(--neon-gold);border-radius:20px;padding:.2rem .8rem;font-family:var(--font-hd);font-size:.65rem;color:var(--neon-gold);letter-spacing:.15em}
+.play-again-btn{background:linear-gradient(135deg,#4a007a,#2a0045);border:1px solid var(--neon-purple);border-radius:var(--radius);color:var(--neon-purple);font-family:var(--font-hd);font-size:1rem;letter-spacing:.15em;padding:1rem 2.5rem;cursor:pointer;box-shadow:0 0 20px rgba(191,95,255,.3);transition:all .25s;text-transform:uppercase}
+.play-again-btn:hover{box-shadow:0 0 35px rgba(191,95,255,.6);transform:translateY(-2px)}
+
+/* ── 2P size tweaks ── */
+#arena.two-player .flag-container{width:min(200px,82%)}
+#arena.two-player .flag-emoji{font-size:clamp(3rem,20vw,7rem)}
+#arena.two-player .choices{max-width:300px;gap:.35rem}
+#arena.two-player .choice-btn{font-size:clamp(.78rem,2vw,.95rem);padding:.55rem .4rem;min-height:48px}
+#arena.two-player .lifelines{max-width:300px}
+#arena.two-player .lifeline-btn{font-size:.48rem;padding:.25rem .2rem}
+#arena.two-player .player-name{font-size:.62rem}
+#arena.two-player .timer-display{font-size:.72rem}
+#arena.two-player .q-counter{font-size:.65rem}
+
+/* Portrait 2P: each panel is half screen height — be compact */
+@media (orientation:portrait){
+  #arena.two-player .player-panel{padding:.35rem .55rem;gap:.28rem}
+  #arena.two-player .flag-container{width:min(120px,48%)}
+  #arena.two-player .flag-emoji{font-size:clamp(2.5rem,22vw,5rem)}
+  #arena.two-player .choice-btn{font-size:.82rem;min-height:38px;padding:.38rem .3rem}
+  #arena.two-player .progress-wrap{height:3px}
+  #arena.two-player .granny-pct{font-size:.6rem}
+}
+@media (max-width:500px){.results-grid{grid-template-columns:1fr}.result-card.winner{transform:none}}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeDown{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes pulse{from{text-shadow:0 0 20px rgba(255,215,0,.4)}to{text-shadow:0 0 50px rgba(255,215,0,.8)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.player-panel::-webkit-scrollbar{width:4px}
+.player-panel::-webkit-scrollbar-track{background:transparent}
+.player-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+</style>
+</head>
+<body>
+
+<audio id="bg-music" loop preload="auto">
+  <source src="https://assets.mixkit.co/music/preview/mixkit-sleepy-cat-135.mp3" type="audio/mpeg"/>
+  <source src="https://assets.mixkit.co/music/preview/mixkit-games-worldbeat-466.mp3" type="audio/mpeg"/>
+</audio>
+
+<!-- SETUP -->
+<div id="setup-screen" class="screen active">
+  <div class="logo">
+    <h1>🌍 WORLD FLAG QUIZ</h1>
+    <p>Test your geopolitical knowledge</p>
+  </div>
+  <div class="setup-card">
+    <div class="setup-group">
+      <label>Game Mode</label>
+      <div class="mode-toggle">
+        <button class="mode-btn active" data-mode="1">👤 1 Player</button>
+        <button class="mode-btn" data-mode="2">👥 2 Player</button>
+      </div>
+    </div>
+    <div class="setup-group">
+      <label>Questions per Player</label>
+      <div class="count-row">
+        <input type="range" id="q-count-slider" min="5" max="60" value="30" step="5"/>
+        <span class="count-val" id="q-count-label">30</span>
+      </div>
+    </div>
+    <button class="start-btn" id="start-btn">▶ START GAME</button>
+    <div id="flag-mode-notice" style="text-align:center;font-size:.72rem;color:var(--text-dim);margin-top:-.6rem"></div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen">
+  <div class="topbar">
+    <span class="topbar-title">🌍 WORLD FLAG QUIZ</span>
+    <button class="music-btn" id="music-btn">🔇 Music</button>
+  </div>
+
+  <div class="arena" id="arena">
+
+    <!-- PLAYER 1 -->
+    <div class="player-panel p1" id="panel-p1">
+      <div class="player-header">
+        <span class="player-name">Player 1</span>
+        <div class="player-stats">
+          <span>Score: <span class="stat-val" id="score-p1">0</span></span>
+          <span class="combo-badge" id="combo-p1">🔥 x1</span>
+        </div>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="prog-p1"></div></div>
+      <div class="timer-row">
+        <span class="timer-display" id="timer-p1">00:00</span>
+        <span class="q-counter" id="qcount-p1">Q 1 / 30</span>
+      </div>
+      <div class="lifelines" id="lifelines-p1">
+        <button class="lifeline-btn" id="fifty-p1" onclick="useFiftyFifty('p1')">⚡ 50:50</button>
+        <button class="lifeline-btn" id="granny-p1" onclick="useGranny('p1')">📞👵🏼 Ask Granny</button>
+      </div>
+      <div class="flag-container" id="flag-wrap-p1">
+        <div class="flag-loader" id="flag-loader-p1">⏳</div>
+        <span class="flag-emoji" id="flag-emoji-p1"></span>
+        <img class="flag-img-el" id="flag-img-p1" alt="Flag"/>
+      </div>
+      <div class="choices" id="choices-p1"></div>
+      <div class="finished-overlay" id="finish-p1">
+        <h3>✅ Finished!</h3>
+        <p>Waiting for other player…</p>
+      </div>
+    </div>
+
+    <div id="divider"></div>
+
+    <!-- PLAYER 2 -->
+    <div class="player-panel p2" id="panel-p2">
+      <div class="player-header">
+        <span class="player-name">Player 2</span>
+        <div class="player-stats">
+          <span>Score: <span class="stat-val" id="score-p2">0</span></span>
+          <span class="combo-badge" id="combo-p2">🔥 x1</span>
+        </div>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="prog-p2"></div></div>
+      <div class="timer-row">
+        <span class="timer-display" id="timer-p2">00:00</span>
+        <span class="q-counter" id="qcount-p2">Q 1 / 30</span>
+      </div>
+      <div class="lifelines" id="lifelines-p2">
+        <button class="lifeline-btn" id="fifty-p2" onclick="useFiftyFifty('p2')">⚡ 50:50</button>
+        <button class="lifeline-btn" id="granny-p2" onclick="useGranny('p2')">📞👵🏼 Ask Granny</button>
+      </div>
+      <div class="flag-container" id="flag-wrap-p2">
+        <div class="flag-loader" id="flag-loader-p2">⏳</div>
+        <span class="flag-emoji" id="flag-emoji-p2"></span>
+        <img class="flag-img-el" id="flag-img-p2" alt="Flag"/>
+      </div>
+      <div class="choices" id="choices-p2"></div>
+      <div class="finished-overlay" id="finish-p2">
+        <h3>✅ Finished!</h3>
+        <p>Waiting for other player…</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results-screen" class="screen">
+  <div class="results-title">🏆 GAME OVER</div>
+  <div class="results-grid" id="results-grid"></div>
+  <button class="play-again-btn" id="play-again-btn">↩ PLAY AGAIN</button>
+</div>
+
+<script>
+// ── COUNTRY DATABASE ──────────────────────────────────────────
+const COUNTRIES=[
+  {code:'af',name:'Afghanistan'},{code:'al',name:'Albania'},{code:'dz',name:'Algeria'},
+  {code:'ad',name:'Andorra'},{code:'ao',name:'Angola'},{code:'ag',name:'Antigua and Barbuda'},
+  {code:'ar',name:'Argentina'},{code:'am',name:'Armenia'},{code:'au',name:'Australia'},
+  {code:'at',name:'Austria'},{code:'az',name:'Azerbaijan'},{code:'bs',name:'Bahamas'},
+  {code:'bh',name:'Bahrain'},{code:'bd',name:'Bangladesh'},{code:'bb',name:'Barbados'},
+  {code:'by',name:'Belarus'},{code:'be',name:'Belgium'},{code:'bz',name:'Belize'},
+  {code:'bj',name:'Benin'},{code:'bt',name:'Bhutan'},{code:'bo',name:'Bolivia'},
+  {code:'ba',name:'Bosnia and Herzegovina'},{code:'bw',name:'Botswana'},
+  {code:'br',name:'Brazil'},{code:'bn',name:'Brunei'},{code:'bg',name:'Bulgaria'},
+  {code:'bf',name:'Burkina Faso'},{code:'bi',name:'Burundi'},{code:'cv',name:'Cabo Verde'},
+  {code:'kh',name:'Cambodia'},{code:'cm',name:'Cameroon'},{code:'ca',name:'Canada'},
+  {code:'cf',name:'Central African Republic'},{code:'td',name:'Chad'},{code:'cl',name:'Chile'},
+  {code:'cn',name:'China'},{code:'co',name:'Colombia'},{code:'km',name:'Comoros'},
+  {code:'cd',name:'DR Congo'},{code:'cg',name:'Republic of the Congo'},
+  {code:'cr',name:'Costa Rica'},{code:'hr',name:'Croatia'},{code:'cu',name:'Cuba'},
+  {code:'cy',name:'Cyprus'},{code:'cz',name:'Czech Republic'},
+  {code:'dk',name:'Denmark'},{code:'dj',name:'Djibouti'},{code:'dm',name:'Dominica'},
+  {code:'do',name:'Dominican Republic'},{code:'ec',name:'Ecuador'},{code:'eg',name:'Egypt'},
+  {code:'sv',name:'El Salvador'},{code:'gq',name:'Equatorial Guinea'},
+  {code:'er',name:'Eritrea'},{code:'ee',name:'Estonia'},{code:'sz',name:'Eswatini'},
+  {code:'et',name:'Ethiopia'},{code:'fj',name:'Fiji'},{code:'fi',name:'Finland'},
+  {code:'fr',name:'France'},{code:'ga',name:'Gabon'},{code:'gm',name:'Gambia'},
+  {code:'ge',name:'Georgia'},{code:'de',name:'Germany'},{code:'gh',name:'Ghana'},
+  {code:'gr',name:'Greece'},{code:'gd',name:'Grenada'},{code:'gt',name:'Guatemala'},
+  {code:'gn',name:'Guinea'},{code:'gw',name:'Guinea-Bissau'},{code:'gy',name:'Guyana'},
+  {code:'ht',name:'Haiti'},{code:'hn',name:'Honduras'},{code:'hu',name:'Hungary'},
+  {code:'is',name:'Iceland'},{code:'in',name:'India'},{code:'id',name:'Indonesia'},
+  {code:'ir',name:'Iran'},{code:'iq',name:'Iraq'},{code:'ie',name:'Ireland'},
+  {code:'il',name:'Israel'},{code:'it',name:'Italy'},{code:'jm',name:'Jamaica'},
+  {code:'jp',name:'Japan'},{code:'jo',name:'Jordan'},{code:'kz',name:'Kazakhstan'},
+  {code:'ke',name:'Kenya'},{code:'ki',name:'Kiribati'},{code:'kw',name:'Kuwait'},
+  {code:'kg',name:'Kyrgyzstan'},{code:'la',name:'Laos'},{code:'lv',name:'Latvia'},
+  {code:'lb',name:'Lebanon'},{code:'ls',name:'Lesotho'},{code:'lr',name:'Liberia'},
+  {code:'ly',name:'Libya'},{code:'li',name:'Liechtenstein'},{code:'lt',name:'Lithuania'},
+  {code:'lu',name:'Luxembourg'},{code:'mg',name:'Madagascar'},{code:'mw',name:'Malawi'},
+  {code:'my',name:'Malaysia'},{code:'mv',name:'Maldives'},{code:'ml',name:'Mali'},
+  {code:'mt',name:'Malta'},{code:'mh',name:'Marshall Islands'},{code:'mr',name:'Mauritania'},
+  {code:'mu',name:'Mauritius'},{code:'mx',name:'Mexico'},{code:'fm',name:'Micronesia'},
+  {code:'md',name:'Moldova'},{code:'mc',name:'Monaco'},{code:'mn',name:'Mongolia'},
+  {code:'me',name:'Montenegro'},{code:'ma',name:'Morocco'},{code:'mz',name:'Mozambique'},
+  {code:'mm',name:'Myanmar'},{code:'na',name:'Namibia'},{code:'nr',name:'Nauru'},
+  {code:'np',name:'Nepal'},{code:'nl',name:'Netherlands'},{code:'nz',name:'New Zealand'},
+  {code:'ni',name:'Nicaragua'},{code:'ne',name:'Niger'},{code:'ng',name:'Nigeria'},
+  {code:'kp',name:'North Korea'},{code:'mk',name:'North Macedonia'},{code:'no',name:'Norway'},
+  {code:'om',name:'Oman'},{code:'pk',name:'Pakistan'},{code:'pw',name:'Palau'},
+  {code:'pa',name:'Panama'},{code:'pg',name:'Papua New Guinea'},{code:'py',name:'Paraguay'},
+  {code:'pe',name:'Peru'},{code:'ph',name:'Philippines'},{code:'pl',name:'Poland'},
+  {code:'pt',name:'Portugal'},{code:'qa',name:'Qatar'},{code:'ro',name:'Romania'},
+  {code:'ru',name:'Russia'},{code:'rw',name:'Rwanda'},{code:'kn',name:'Saint Kitts and Nevis'},
+  {code:'lc',name:'Saint Lucia'},{code:'vc',name:'Saint Vincent and the Grenadines'},
+  {code:'ws',name:'Samoa'},{code:'sm',name:'San Marino'},{code:'st',name:'São Tomé and Príncipe'},
+  {code:'sa',name:'Saudi Arabia'},{code:'sn',name:'Senegal'},{code:'rs',name:'Serbia'},
+  {code:'sc',name:'Seychelles'},{code:'sl',name:'Sierra Leone'},{code:'sg',name:'Singapore'},
+  {code:'sk',name:'Slovakia'},{code:'si',name:'Slovenia'},{code:'sb',name:'Solomon Islands'},
+  {code:'so',name:'Somalia'},{code:'za',name:'South Africa'},{code:'ss',name:'South Sudan'},
+  {code:'es',name:'Spain'},{code:'lk',name:'Sri Lanka'},{code:'sd',name:'Sudan'},
+  {code:'sr',name:'Suriname'},{code:'se',name:'Sweden'},{code:'ch',name:'Switzerland'},
+  {code:'sy',name:'Syria'},{code:'tw',name:'Taiwan'},{code:'tj',name:'Tajikistan'},
+  {code:'tz',name:'Tanzania'},{code:'th',name:'Thailand'},{code:'tl',name:'Timor-Leste'},
+  {code:'tg',name:'Togo'},{code:'to',name:'Tonga'},{code:'tt',name:'Trinidad and Tobago'},
+  {code:'tn',name:'Tunisia'},{code:'tr',name:'Turkey'},{code:'tm',name:'Turkmenistan'},
+  {code:'tv',name:'Tuvalu'},{code:'ug',name:'Uganda'},{code:'ua',name:'Ukraine'},
+  {code:'ae',name:'United Arab Emirates'},{code:'gb',name:'United Kingdom'},
+  {code:'us',name:'United States'},{code:'uy',name:'Uruguay'},{code:'uz',name:'Uzbekistan'},
+  {code:'vu',name:'Vanuatu'},{code:'va',name:'Vatican City'},{code:'ve',name:'Venezuela'},
+  {code:'vn',name:'Vietnam'},{code:'ye',name:'Yemen'},{code:'zm',name:'Zambia'},
+  {code:'zw',name:'Zimbabwe'},
+  {code:'xk',name:'Kosovo'},{code:'ps',name:'Palestine'},{code:'hk',name:'Hong Kong'},
+  {code:'mo',name:'Macau'},{code:'gg',name:'Guernsey'},{code:'je',name:'Jersey'},
+  {code:'im',name:'Isle of Man'},{code:'gi',name:'Gibraltar'},{code:'fo',name:'Faroe Islands'},
+  {code:'gl',name:'Greenland'},{code:'aw',name:'Aruba'},{code:'cw',name:'Curaçao'},
+  {code:'bq',name:'Caribbean Netherlands'},{code:'gp',name:'Guadeloupe'},
+  {code:'mq',name:'Martinique'},{code:'gf',name:'French Guiana'},{code:'re',name:'Réunion'},
+  {code:'yt',name:'Mayotte'},{code:'nc',name:'New Caledonia'},{code:'pf',name:'French Polynesia'},
+  {code:'pm',name:'Saint Pierre and Miquelon'},{code:'mf',name:'Saint Martin'},
+  {code:'bl',name:'Saint Barthélemy'},{code:'wf',name:'Wallis and Futuna'},
+  {code:'sh',name:'Saint Helena'},{code:'fk',name:'Falkland Islands'},
+  {code:'vg',name:'British Virgin Islands'},{code:'ky',name:'Cayman Islands'},
+  {code:'tc',name:'Turks and Caicos Islands'},{code:'ms',name:'Montserrat'},
+  {code:'ai',name:'Anguilla'},{code:'bm',name:'Bermuda'},
+  {code:'as',name:'American Samoa'},{code:'gu',name:'Guam'},
+  {code:'mp',name:'Northern Mariana Islands'},{code:'vi',name:'US Virgin Islands'},
+  {code:'pr',name:'Puerto Rico'},{code:'eh',name:'Western Sahara'},
+  {code:'sj',name:'Svalbard and Jan Mayen'},{code:'aq',name:'Antarctica'}
+];
+
+// ── OS DETECTION ──────────────────────────────────────────────
+const IS_WINDOWS=/Windows/i.test(navigator.userAgent);
+
+function codeToEmoji(code){
+  const offset=127397;
+  return[...code.toUpperCase()].map(c=>String.fromCodePoint(c.charCodeAt(0)+offset)).join('');
+}
+function buildImageUrl(code){return`https://flagcdn.com/w320/${code.toLowerCase()}.png`}
+const WIKI_OVERRIDES={
+  bo:'Flag_of_Bolivia_(state).svg',eg:'Flag_of_Egypt.svg',ir:'Flag_of_Iran.svg',
+  kp:'Flag_of_North_Korea.svg',gb:'Flag_of_the_United_Kingdom.svg',
+  us:'Flag_of_the_United_States.svg',do:'Flag_of_the_Dominican_Republic.svg',
+  cf:'Flag_of_the_Central_African_Republic.svg',
+  cd:'Flag_of_the_Democratic_Republic_of_the_Congo.svg',
+  cg:'Flag_of_the_Republic_of_the_Congo.svg',
+  ae:'Flag_of_the_United_Arab_Emirates.svg',xk:'Flag_of_Kosovo.svg',
+  va:'Flag_of_Vatican_City.svg',ps:'Flag_of_Palestine.svg',
+  tw:'Flag_of_the_Republic_of_China.svg',hk:'Flag_of_Hong_Kong.svg',mo:'Flag_of_Macau.svg'
+};
+function buildWikiUrl(code,name){
+  const file=WIKI_OVERRIDES[code.toLowerCase()]||`Flag_of_${name.replace(/ /g,'_')}.svg`;
+  return`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=320`;
+}
+
+// ── FLAG LOADER ───────────────────────────────────────────────
+function loadFlag(pid,code,name){
+  const loader=document.getElementById(`flag-loader-${pid}`);
+  const emojiEl=document.getElementById(`flag-emoji-${pid}`);
+  const imgEl=document.getElementById(`flag-img-${pid}`);
+  loader.classList.remove('hidden');
+  loader.textContent='⏳';loader.style.fontSize='1.5rem';
+  loader.style.color='var(--text-dim)';loader.style.fontFamily='';
+  emojiEl.style.display='none';emojiEl.textContent='';
+  imgEl.style.display='none';imgEl.removeAttribute('src');
+  if(!IS_WINDOWS){
+    const emoji=codeToEmoji(code);
+    emojiEl.textContent=emoji;
+    emojiEl.style.display='flex';emojiEl.style.alignItems='center';
+    emojiEl.style.justifyContent='center';emojiEl.style.width='100%';
+    emojiEl.style.height='100%';emojiEl.style.animation='none';
+    void emojiEl.offsetWidth;
+    emojiEl.style.animation='flagPop .25s ease both';
+    loader.classList.add('hidden');
+  }else{
+    const tryImg=(url,next)=>{
+      const p=new Image();
+      p.onload=()=>{imgEl.src=url;imgEl.style.display='block';loader.classList.add('hidden')};
+      p.onerror=()=>{if(next)next()};
+      p.src=url;
+    };
+    tryImg(buildImageUrl(code),()=>{
+      tryImg(buildWikiUrl(code,name),()=>{
+        loader.textContent=code.toUpperCase();
+        loader.style.fontSize='2rem';loader.style.color='var(--text)';
+        loader.style.fontFamily='var(--font-hd)';
+      });
+    });
+  }
+}
+
+// ── UTILITIES ─────────────────────────────────────────────────
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function pickWrong(correct,pool,n){return shuffle(pool.filter(c=>c.code!==correct)).slice(0,n)}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+
+// ── GAME STATE ────────────────────────────────────────────────
+let gameMode=1,questionCount=30;
+const players={
+  p1:{score:0,combo:0,qIndex:0,elapsed:0,timerInterval:null,questions:[],done:false,
+      fiftyUsed:false,grannyUsed:false,currentCorrectCode:null,fiftyRemovedCodes:[],currentOptions:[]},
+  p2:{score:0,combo:0,qIndex:0,elapsed:0,timerInterval:null,questions:[],done:false,
+      fiftyUsed:false,grannyUsed:false,currentCorrectCode:null,fiftyRemovedCodes:[],currentOptions:[]}
+};
+
+// ── DOM REFS ──────────────────────────────────────────────────
+const setupScreen=document.getElementById('setup-screen');
+const gameScreen=document.getElementById('game-screen');
+const resultsScreen=document.getElementById('results-screen');
+const arena=document.getElementById('arena');
+const bgMusic=document.getElementById('bg-music');
+const musicBtn=document.getElementById('music-btn');
+
+// ── SETUP ─────────────────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    gameMode=parseInt(btn.dataset.mode);
+  });
+});
+const slider=document.getElementById('q-count-slider');
+const sliderLabel=document.getElementById('q-count-label');
+slider.addEventListener('input',()=>{
+  questionCount=parseInt(slider.value);
+  sliderLabel.textContent=questionCount;
+  slider.style.setProperty('--pct',((questionCount-5)/55*100)+'%');
+});
+slider.dispatchEvent(new Event('input'));
+
+// ── START GAME ────────────────────────────────────────────────
+document.getElementById('start-btn').addEventListener('click',startGame);
+function startGame(){
+  const p1Qs=shuffle(COUNTRIES).slice(0,questionCount);
+  const p2Qs=shuffle(COUNTRIES).slice(0,questionCount);
+  for(const key of['p1','p2']){
+    const p=players[key];
+    Object.assign(p,{score:0,combo:0,qIndex:0,elapsed:0,done:false,
+      fiftyUsed:false,grannyUsed:false,currentCorrectCode:null,
+      fiftyRemovedCodes:[],currentOptions:[]});
+    if(p.timerInterval){clearInterval(p.timerInterval);p.timerInterval=null;}
+    const fb=document.getElementById(`fifty-${key}`);
+    const gb=document.getElementById(`granny-${key}`);
+    fb.classList.remove('used');fb.disabled=false;
+    gb.classList.remove('used');gb.disabled=false;
+    // FIX 1: Always hide finished overlay — display:none in CSS,
+    // we explicitly set here to guarantee it on play-again
+    document.getElementById(`finish-${key}`).style.display='none';
+  }
+  players.p1.questions=p1Qs;
+  players.p2.questions=p2Qs;
+
+  setupScreen.classList.remove('active');
+  resultsScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+
+  // FIX 2: two-player class on arena drives all layout via CSS
+  if(gameMode===2){arena.classList.add('two-player');}
+  else{arena.classList.remove('two-player');}
+
+  renderQuestion('p1');
+  if(gameMode===2)renderQuestion('p2');
+  startTimer('p1');
+  if(gameMode===2)startTimer('p2');
+}
+
+// ── RENDER QUESTION ───────────────────────────────────────────
+function renderQuestion(pid){
+  const p=players[pid];
+  if(p.qIndex>=p.questions.length)return;
+  const country=p.questions[p.qIndex];
+  const total=p.questions.length;
+
+  p.currentCorrectCode=country.code;
+  p.fiftyRemovedCodes=[];
+  p.currentOptions=[];
+
+  document.getElementById(`qcount-${pid}`).textContent=`Q ${p.qIndex+1} / ${total}`;
+  document.getElementById(`prog-${pid}`).style.width=`${(p.qIndex/total)*100}%`;
+  document.getElementById(`score-${pid}`).textContent=p.score;
+  updateCombo(pid);
+  loadFlag(pid,country.code,country.name);
+
+  const options=shuffle([country,...pickWrong(country.code,COUNTRIES,3)]);
+  p.currentOptions=options;
+
+  const choicesEl=document.getElementById(`choices-${pid}`);
+  // FIX 6: innerHTML='' creates a completely fresh DOM with zero stale state
+  choicesEl.innerHTML='';
+  options.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.className='choice-btn';          // FIX 6: clean class, no leftovers
+    btn.textContent=opt.name;
+    btn.dataset.code=opt.code;
+    btn.addEventListener('click',()=>handleAnswer(pid,btn,country.code));
+    choicesEl.appendChild(btn);
+  });
+
+  // Re-enable lifelines for new question (if not permanently used)
+  if(!p.fiftyUsed) document.getElementById(`fifty-${pid}`).disabled=false;
+  if(!p.grannyUsed)document.getElementById(`granny-${pid}`).disabled=false;
+}
+
+// ── HANDLE ANSWER ─────────────────────────────────────────────
+function handleAnswer(pid,clickedBtn,correctCode){
+  const p=players[pid];
+  const choicesEl=document.getElementById(`choices-${pid}`);
+  const buttons=[...choicesEl.querySelectorAll('.choice-btn')];
+
+  buttons.forEach(b=>b.disabled=true);
+  document.getElementById(`fifty-${pid}`).disabled=true;
+  document.getElementById(`granny-${pid}`).disabled=true;
+
+  const isCorrect=clickedBtn.dataset.code===correctCode;
+
+  // FIX 6: remove all colour classes before adding new ones
+  buttons.forEach(b=>{
+    b.classList.remove('correct','wrong','greyed');
+    if(b.dataset.code===correctCode)       b.classList.add('correct');
+    else if(b===clickedBtn&&!isCorrect)    b.classList.add('wrong');
+    else                                    b.classList.add('greyed');
+  });
+
+  if(isCorrect){p.score++;p.combo++;}
+  else{
+    p.combo=0;
+    clickedBtn.style.animation='shake .3s ease';
+    setTimeout(()=>{clickedBtn.style.animation='';},300);
+  }
+  updateCombo(pid);
+  setTimeout(()=>advanceQuestion(pid),1000);
+}
+
+// ── ADVANCE ───────────────────────────────────────────────────
+function advanceQuestion(pid){
+  const p=players[pid];
+  p.qIndex++;
+  if(p.qIndex>=p.questions.length){
+    p.done=true;stopTimer(pid);
+    document.getElementById(`prog-${pid}`).style.width='100%';
+    document.getElementById(`score-${pid}`).textContent=p.score;
+    if(gameMode===1){
+      // FIX 1: 1P — never show overlay, go straight to results
+      showResults();
+    }else{
+      // FIX 1: 2P — show overlay only for the player who just finished
+      document.getElementById(`finish-${pid}`).style.display='flex';
+      if(players.p1.done&&players.p2.done)showResults();
+    }
+    return;
+  }
+  renderQuestion(pid);
+}
+
+// ── COMBO ─────────────────────────────────────────────────────
+function updateCombo(pid){
+  const p=players[pid];
+  const badge=document.getElementById(`combo-${pid}`);
+  if(p.combo>=2){badge.classList.add('visible');badge.textContent=`🔥 x${p.combo}`;}
+  else badge.classList.remove('visible');
+}
+
+// ── LIFELINE: 50:50 ───────────────────────────────────────────
+function useFiftyFifty(pid){
+  const p=players[pid];
+  if(p.fiftyUsed||p.done)return;
+  p.fiftyUsed=true;
+  const btn50=document.getElementById(`fifty-${pid}`);
+  btn50.classList.add('used');btn50.disabled=true;
+  const choicesEl=document.getElementById(`choices-${pid}`);
+  const active=[...choicesEl.querySelectorAll('.choice-btn:not(:disabled)')];
+  const wrong=active.filter(b=>b.dataset.code!==p.currentCorrectCode);
+  shuffle(wrong).slice(0,2).forEach(b=>{
+    b.classList.add('greyed');b.disabled=true;
+    p.fiftyRemovedCodes.push(b.dataset.code);
+  });
+}
+
+// ── LIFELINE: GRANNY ─────────────────────────────────────────
+// FIX 5: % displayed inline on the answer buttons, no new rows/scroll
+function useGranny(pid){
+  const p=players[pid];
+  if(p.grannyUsed||p.done)return;
+  p.grannyUsed=true;
+  const btnG=document.getElementById(`granny-${pid}`);
+  btnG.classList.add('used');btnG.disabled=true;
+
+  const available=p.currentOptions.filter(o=>!p.fiftyRemovedCodes.includes(o.code));
+  const cIdx=available.findIndex(o=>o.code===p.currentCorrectCode);
+  const weights=available.map(()=>Math.random()*60+10);
+  const sorted=[...weights].sort((a,b)=>b-a);
+  const highest=sorted[0];
+  const second=sorted[1]??highest;
+  const cWeight=second+Math.random()*(highest-second);
+  const wrongIdxes=available.map((_,i)=>i).filter(i=>i!==cIdx);
+  if(wrongIdxes.length>0){
+    const top=wrongIdxes[Math.floor(Math.random()*wrongIdxes.length)];
+    weights[top]=highest;weights[cIdx]=cWeight;
+  }else{weights[cIdx]=100;}
+  const tot=weights.reduce((a,b)=>a+b,0);
+  const pcts=weights.map(w=>Math.round(w/tot*100));
+  pcts[cIdx]+=100-pcts.reduce((a,b)=>a+b,0);
+
+  // Write % directly onto each button (FIX 5 — no popup, no scroll)
+  const choicesEl=document.getElementById(`choices-${pid}`);
+  [...choicesEl.querySelectorAll('.choice-btn')].forEach(btn=>{
+    const idx=available.findIndex(o=>o.code===btn.dataset.code);
+    if(idx===-1)return;
+    const old=btn.querySelector('.granny-pct');if(old)old.remove();
+    const tag=document.createElement('span');
+    tag.className='granny-pct';
+    tag.textContent=`${pcts[idx]}%`;
+    btn.appendChild(tag);
+  });
+}
+
+// ── TIMERS ────────────────────────────────────────────────────
+function startTimer(pid){
+  const p=players[pid];p.elapsed=0;
+  document.getElementById(`timer-${pid}`).textContent='00:00';
+  p.timerInterval=setInterval(()=>{
+    p.elapsed++;
+    document.getElementById(`timer-${pid}`).textContent=fmt(p.elapsed);
+  },1000);
+}
+function stopTimer(pid){clearInterval(players[pid].timerInterval);players[pid].timerInterval=null;}
+
+// ── MUSIC ─────────────────────────────────────────────────────
+let musicPlaying=false;
+musicBtn.textContent='🔇 Music';
+musicBtn.addEventListener('click',()=>{
+  if(musicPlaying){
+    bgMusic.pause();musicPlaying=false;musicBtn.textContent='🔇 Music';
+  }else{
+    bgMusic.volume=0.4;
+    const pp=bgMusic.play();
+    if(pp!==undefined){
+      pp.then(()=>{musicPlaying=true;musicBtn.textContent='🔊 Music';})
+        .catch(()=>{musicBtn.textContent='❌ Music';setTimeout(()=>{musicBtn.textContent='🔇 Music';},2000);});
+    }else{musicPlaying=true;musicBtn.textContent='🔊 Music';}
+  }
+});
+
+// ── RESULTS ───────────────────────────────────────────────────
+function showResults(){
+  bgMusic.pause();bgMusic.currentTime=0;
+  gameScreen.classList.remove('active');
+  resultsScreen.classList.add('active');
+  const grid=document.getElementById('results-grid');
+  grid.innerHTML='';
+  if(gameMode===1){
+    const p=players.p1;
+    const pct=Math.round(p.score/p.questions.length*100);
+    grid.innerHTML=`<div class="result-card p1-card" style="animation-delay:.1s">
+      <div class="result-player">Your Results</div>
+      <div class="result-score">${p.score} <span>/ ${p.questions.length}</span></div>
+      <div class="result-pct">${pct}% correct</div>
+      <div class="result-time">⏱ Time: ${fmt(p.elapsed)}</div>
+      ${pct===100?'<div class="winner-badge">🏆 PERFECT SCORE!</div>':pct>=80?'<div class="winner-badge">⭐ EXCELLENT!</div>':pct>=60?'<div class="winner-badge">👍 GOOD JOB</div>':''}
+    </div>`;
+  }else{
+    const p1=players.p1,p2=players.p2;
+    const pct1=Math.round(p1.score/p1.questions.length*100);
+    const pct2=Math.round(p2.score/p2.questions.length*100);
+    const tie=p1.score===p2.score&&p1.elapsed===p2.elapsed;
+    const p1w=!tie&&(p1.score>p2.score||(p1.score===p2.score&&p1.elapsed<p2.elapsed));
+    const p2w=!tie&&!p1w;
+    grid.innerHTML=`
+      <div class="result-card p1-card ${p1w?'winner':''}" style="animation-delay:.1s">
+        <div class="result-player">Player 1</div>
+        <div class="result-score">${p1.score} <span>/ ${p1.questions.length}</span></div>
+        <div class="result-pct">${pct1}% correct</div>
+        <div class="result-time">⏱ ${fmt(p1.elapsed)}</div>
+        ${p1w?'<div class="winner-badge">🏆 WINNER!</div>':tie?'<div class="winner-badge">🤝 TIE!</div>':''}
+      </div>
+      <div class="result-card p2-card ${p2w?'winner':''}" style="animation-delay:.25s">
+        <div class="result-player">Player 2</div>
+        <div class="result-score">${p2.score} <span>/ ${p2.questions.length}</span></div>
+        <div class="result-pct">${pct2}% correct</div>
+        <div class="result-time">⏱ ${fmt(p2.elapsed)}</div>
+        ${p2w?'<div class="winner-badge">🏆 WINNER!</div>':tie?'<div class="winner-badge">🤝 TIE!</div>':''}
+      </div>`;
+  }
+}
+
+// ── PLAY AGAIN ────────────────────────────────────────────────
+document.getElementById('play-again-btn').addEventListener('click',()=>{
+  resultsScreen.classList.remove('active');
+  setupScreen.classList.add('active');
+});
+
+// ── INIT ──────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded',()=>{
+  slider.dispatchEvent(new Event('input'));
+  const notice=document.getElementById('flag-mode-notice');
+  if(IS_WINDOWS){notice.textContent='🖥️ Windows detected — flags will load as images';}
+  else{notice.textContent=`${codeToEmoji('us')} ${codeToEmoji('jp')} ${codeToEmoji('fr')} Emoji flags enabled`;notice.style.fontSize='1.1rem';}
+});
+</script>
+</body>
+</html>
